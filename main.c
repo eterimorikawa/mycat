@@ -7,14 +7,19 @@ int process_file(const char *filename);
 int main(int argc, char *argv[])
 {
     // argument validation
-    if (argc != 2) {
-        fprintf(stderr, "usage: %s <file>\n", argv[0]);
+    if (argc == 1) {
+        fprintf(stderr, "usage: %s <file>...\n", argv[0]);
         return 1;
     }
 
-    process_file(argv[1]);
+    int error_occurred = 0;
+    for (int i = 1; i < argc; i++) {
+        if (process_file(argv[i])) {
+            error_occurred = 1;
+        }
+    }
 
-    return 0;
+    return error_occurred;
 }
 
 int process_file(const char *filename)
