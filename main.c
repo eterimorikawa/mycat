@@ -2,6 +2,8 @@
 #include <fcntl.h>
 #include <unistd.h>
 
+int process_file(const char *filename);
+
 int main(int argc, char *argv[])
 {
     // argument validation
@@ -10,11 +12,18 @@ int main(int argc, char *argv[])
         return 1;
     }
 
+    process_file(argv[1]);
+
+    return 0;
+}
+
+int process_file(const char *filename)
+{
     // open the file
-    int fd = open(argv[1], O_RDONLY);
+    int fd = open(filename, O_RDONLY);
 
     if (fd == -1) {
-        perror(argv[1]);
+        perror(filename);
         return 1;
     }
 
@@ -27,21 +36,21 @@ int main(int argc, char *argv[])
         ssize_t bytes_written = write(STDOUT_FILENO, buffer, bytes_read);
 
         if (bytes_written == -1) {
-            perror(argv[1]);
+            perror(filename);
             close(fd);
             return 1;
         }
     }
 
     if (bytes_read == -1) {
-        perror(argv[1]);
+        perror(filename);
         close(fd);
         return 1;
     }
 
     // close the file
     if (close(fd) == -1) {
-        perror(argv[1]);
+        perror(filename);
         return 1;
     }
 
