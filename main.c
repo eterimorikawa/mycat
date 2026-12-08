@@ -1,16 +1,16 @@
 #include <stdio.h>
 #include <fcntl.h>
 #include <unistd.h>
+#include <string.h>
 
 int copy_data(int fd, const char *filename);
 int process_file(const char *filename);
 
 int main(int argc, char *argv[])
 {
-    // argument validation
+    // handle standard input
     if (argc == 1) {
-        fprintf(stderr, "usage: %s <file>...\n", argv[0]);
-        return 1;
+        return copy_data(STDIN_FILENO, "stdin");
     }
 
     int error_occurred = 0;
@@ -49,6 +49,10 @@ int copy_data(int fd, const char *filename)
 
 int process_file(const char *filename)
 {
+    if (strcmp(filename, "-") == 0) {
+        return copy_data(STDIN_FILENO, "stdin");
+    }
+
     // open the file
     int fd = open(filename, O_RDONLY);
 
