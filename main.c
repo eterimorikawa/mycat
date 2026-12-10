@@ -4,6 +4,8 @@
 #include <string.h>
 #include <errno.h>
 
+#define BUFFER_SIZE (16 * 1024)
+
 int copy_data(int fd, const char *filename);
 int process_file(const char *filename);
 
@@ -26,7 +28,7 @@ int main(int argc, char *argv[])
 
 int copy_data(int fd, const char *filename)
 {
-    char buffer[5];
+    char buffer[BUFFER_SIZE];
     ssize_t bytes_read;
 
     while (1) {
