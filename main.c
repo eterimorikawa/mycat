@@ -31,11 +31,22 @@ int copy_data(int fd, const char *filename)
 
     while ((bytes_read = read(fd, buffer, sizeof(buffer))) > 0) {
         // write file contents to stdout
-        ssize_t bytes_written = write(STDOUT_FILENO, buffer, bytes_read);
+        ssize_t total_written = 0;
 
-        if (bytes_written == -1) {
-            perror(filename);
-            return 1;
+        while (total_written < bytes_read) {
+            ssize_t bytes_written = write(STDOUT_FILENO, buffer + total_written, bytes_read - total_written);
+
+            if (bytes_written == -1) {
+                perror(filename);
+                return 1;
+            }
+
+            if (bytes_written == 0) {
+                fprintf(stderr, "write: no bytes written\n");
+                return 1;
+            }
+
+            total_written += bytes_written;
         }
     }
 
@@ -49,6 +60,7 @@ int copy_data(int fd, const char *filename)
 
 int process_file(const char *filename)
 {
+    // support for standard input
     if (strcmp(filename, "-") == 0) {
         return copy_data(STDIN_FILENO, "stdin");
     }
