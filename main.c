@@ -80,7 +80,11 @@ int process_file(const char *filename)
     }
 
     // open the file
-    int fd = open(filename, O_RDONLY);
+    int fd;
+
+    do {
+        fd = open(filename, O_RDONLY);
+    } while (fd == -1 && errno == EINTR);
 
     if (fd == -1) {
         perror(filename);
@@ -88,16 +92,15 @@ int process_file(const char *filename)
     }
 
     // copy file contents to stdout
-    if (copy_data(fd, filename)) {
-        close(fd);
-        return 1;
-    }
+    int status = copy_data(fd, filename);
 
     // close the file
-    if (close(fd) == -1) {
+    int file_closed = close(fd);
+
+    if (file_closed == -1) {
+        status = 1;
         perror(filename);
-        return 1;
     }
 
-    return 0;
+    return status;
 }
