@@ -2,6 +2,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <string.h>
+#include <errno.h>
 
 int copy_data(int fd, const char *filename);
 int process_file(const char *filename);
@@ -25,18 +26,36 @@ int main(int argc, char *argv[])
 
 int copy_data(int fd, const char *filename)
 {
-    // read the file
     char buffer[5];
     ssize_t bytes_read;
 
-    while ((bytes_read = read(fd, buffer, sizeof(buffer))) > 0) {
+    while (1) {
+        // read the file
+        bytes_read = read(fd, buffer, sizeof(buffer));
+
+        if (bytes_read == -1) {
+            if (errno == EINTR) {
+                continue;
+            }
+            perror(filename);
+            return 1;
+        }
+
+        if (bytes_read == 0) {
+            break;
+        }
+
         // write file contents to stdout
         ssize_t total_written = 0;
 
+        // handle partial writes
         while (total_written < bytes_read) {
             ssize_t bytes_written = write(STDOUT_FILENO, buffer + total_written, bytes_read - total_written);
 
             if (bytes_written == -1) {
+                if (errno == EINTR) {
+                    continue;
+                }
                 perror(filename);
                 return 1;
             }
@@ -48,11 +67,6 @@ int copy_data(int fd, const char *filename)
 
             total_written += bytes_written;
         }
-    }
-
-    if (bytes_read == -1) {
-        perror(filename);
-        return 1;
     }
 
     return 0;
