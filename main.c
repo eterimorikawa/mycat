@@ -6,8 +6,8 @@
 
 #define BUFFER_SIZE (16 * 1024)
 
-int copy_data(int fd, const char *filename);
-int process_file(const char *filename);
+static int copy_data(int fd, const char *filename);
+static int process_file(const char *filename);
 
 int main(int argc, char *argv[])
 {
@@ -26,14 +26,13 @@ int main(int argc, char *argv[])
     return error_occurred;
 }
 
-int copy_data(int fd, const char *filename)
+static int copy_data(int fd, const char *filename)
 {
     char buffer[BUFFER_SIZE];
-    ssize_t bytes_read;
 
     while (1) {
         // read the file
-        bytes_read = read(fd, buffer, sizeof(buffer));
+        ssize_t bytes_read = read(fd, buffer, sizeof(buffer));
 
         if (bytes_read == -1) {
             if (errno == EINTR) {
@@ -58,7 +57,7 @@ int copy_data(int fd, const char *filename)
                 if (errno == EINTR) {
                     continue;
                 }
-                perror(filename);
+                perror("stdout");
                 return 1;
             }
 
@@ -74,7 +73,7 @@ int copy_data(int fd, const char *filename)
     return 0;
 }
 
-int process_file(const char *filename)
+static int process_file(const char *filename)
 {
     // support for standard input
     if (strcmp(filename, "-") == 0) {
