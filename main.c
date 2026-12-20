@@ -3,22 +3,44 @@
 #include <unistd.h>
 #include <string.h>
 #include <errno.h>
+#include <getopt.h>
 
 #define BUFFER_SIZE (16 * 1024)
 
-static int copy_data(int fd, const char *filename);
-static int process_file(const char *filename);
+static int write_all(const char *buffer, size_t count);
+static int copy_data(int fd, const char *filename, int number_lines, int *current_line, int *at_line_start);
+static int process_file(const char *filename, int number_lines, int *current_line, int *at_line_start);
 
 int main(int argc, char *argv[])
 {
-    // handle standard input
-    if (argc == 1) {
-        return copy_data(STDIN_FILENO, "stdin");
+    int error_occurred = 0;
+
+    int option = 0;
+
+    // option -n
+    int number_lines = 0;
+    int current_line = 1;
+    int at_line_start = 1;
+
+    // handle options logic
+    while ((option = getopt(argc, argv, "n")) != -1) {
+        switch (option) {
+            case 'n':
+                number_lines = 1;
+                break;
+            case '?':
+                return 1;
+        }
     }
 
-    int error_occurred = 0;
-    for (int i = 1; i < argc; i++) {
-        if (process_file(argv[i])) {
+    // handle standard input
+    if (argc == optind) {
+        return copy_data(STDIN_FILENO, "stdin", number_lines, &current_line, &at_line_start);
+    }
+
+    // process every file
+    for (int i = optind; i < argc; i++) {
+        if (process_file(argv[i], number_lines, &current_line, &at_line_start)) {
             error_occurred = 1;
         }
     }
@@ -26,7 +48,35 @@ int main(int argc, char *argv[])
     return error_occurred;
 }
 
-static int copy_data(int fd, const char *filename)
+static int write_all(const char *buffer, size_t count)
+{
+     // write file contents to stdout
+    size_t total_written = 0;
+
+    // handle partial writes
+    while (total_written < count) {
+        ssize_t bytes_written = write(STDOUT_FILENO, buffer + total_written, count - total_written);
+
+        if (bytes_written == -1) {
+            if (errno == EINTR) {
+                continue;
+            }
+            perror("stdout");
+            return 1;
+        }
+
+        if (bytes_written == 0) {
+            fprintf(stderr, "write: no bytes written\n");
+            return 1;
+        }
+
+        total_written += bytes_written;
+    }
+
+    return 0;
+}
+
+static int copy_data(int fd, const char *filename, int number_lines, int *current_line, int *at_line_start)
 {
     char buffer[BUFFER_SIZE];
 
@@ -46,38 +96,49 @@ static int copy_data(int fd, const char *filename)
             break;
         }
 
-        // write file contents to stdout
-        ssize_t total_written = 0;
+        // write file contents to stdout depending on the option
+        if (number_lines) {
+            for (ssize_t i = 0; i < bytes_read; i++) {
+                if (*at_line_start) {
+                    char line_number[32];
+                    int length = snprintf(line_number, sizeof(line_number), "%6d\t", *current_line);
 
-        // handle partial writes
-        while (total_written < bytes_read) {
-            ssize_t bytes_written = write(STDOUT_FILENO, buffer + total_written, bytes_read - total_written);
+                    if (length < 0 || (size_t)length >= sizeof(line_number)) {
+                        fprintf(stderr, "failed to format line number\n");
+                        return 1;
+                    }
 
-            if (bytes_written == -1) {
-                if (errno == EINTR) {
-                    continue;
+                    if (write_all(line_number, length)) {
+                        return 1;
+                    }
+
+                    (*current_line)++;
+                    *at_line_start = 0;
                 }
-                perror("stdout");
+
+                if (write_all(buffer + i, 1)) {
+                    return 1;
+                }
+
+                if (buffer[i] == '\n') {
+                   *at_line_start = 1;
+                }
+            }
+        } else {
+            if (write_all(buffer, bytes_read)) {
                 return 1;
             }
-
-            if (bytes_written == 0) {
-                fprintf(stderr, "write: no bytes written\n");
-                return 1;
-            }
-
-            total_written += bytes_written;
         }
     }
 
     return 0;
 }
 
-static int process_file(const char *filename)
+static int process_file(const char *filename, int number_lines, int *current_line, int *at_line_start)
 {
     // support for standard input
     if (strcmp(filename, "-") == 0) {
-        return copy_data(STDIN_FILENO, "stdin");
+        return copy_data(STDIN_FILENO, "stdin", number_lines, current_line, at_line_start);
     }
 
     // open the file
@@ -93,7 +154,7 @@ static int process_file(const char *filename)
     }
 
     // copy file contents to stdout
-    int status = copy_data(fd, filename);
+    int status = copy_data(fd, filename, number_lines, current_line, at_line_start);
 
     // close the file
     int file_closed = close(fd);
