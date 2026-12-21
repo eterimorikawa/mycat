@@ -14,13 +14,17 @@ static int copy_data(
     int number_lines,
     int *current_line,
     int *at_line_start,
-    int number_nonblank);
+    int number_nonblank,
+    int squeeze_blank,
+    int *previous_blank);
 static int process_file(
     const char *filename,
     int number_lines,
     int *current_line,
     int *at_line_start,
-    int number_nonblank);
+    int number_nonblank,
+    int squeeze_blank,
+    int *previous_blank);
 
 int main(int argc, char *argv[])
 {
@@ -36,14 +40,21 @@ int main(int argc, char *argv[])
     // option -b state
     int number_nonblank = 0;
 
+    // option -s state
+    int squeeze_blank = 0;
+    int previous_blank = 0;
+
     // handle options logic
-    while ((option = getopt(argc, argv, "nb")) != -1) {
+    while ((option = getopt(argc, argv, "nbs")) != -1) {
         switch (option) {
             case 'n':
                 number_lines = 1;
                 break;
             case 'b':
                 number_nonblank = 1;
+                break;
+            case 's':
+                squeeze_blank = 1;
                 break;
             case '?':
                 error_occurred = 1;
@@ -53,12 +64,12 @@ int main(int argc, char *argv[])
 
     // handle standard input
     if (argc == optind) {
-        return copy_data(STDIN_FILENO, "stdin", number_lines, &current_line, &at_line_start, number_nonblank);
+        return copy_data(STDIN_FILENO, "stdin", number_lines, &current_line, &at_line_start, number_nonblank, squeeze_blank, &previous_blank);
     }
 
     // process every file
     for (int i = optind; i < argc; i++) {
-        if (process_file(argv[i], number_lines, &current_line, &at_line_start, number_nonblank)) {
+        if (process_file(argv[i], number_lines, &current_line, &at_line_start, number_nonblank, squeeze_blank, &previous_blank)) {
             error_occurred = 1;
         }
     }
@@ -100,7 +111,9 @@ static int copy_data(
     int number_lines,
     int *current_line,
     int *at_line_start,
-    int number_nonblank)
+    int number_nonblank,
+    int squeeze_blank,
+    int *previous_blank)
 {
     char buffer[BUFFER_SIZE];
 
@@ -121,9 +134,19 @@ static int copy_data(
         }
 
         // write file contents to stdout depending on the option
-        if (number_lines || number_nonblank) {
+        if (number_lines || number_nonblank || squeeze_blank) {
             for (ssize_t i = 0; i < bytes_read; i++) {
-                if (*at_line_start && !(number_nonblank && buffer[i] == '\n')) {
+                if (squeeze_blank && *at_line_start && buffer[i] == '\n' && *previous_blank) {
+                    continue;
+                }
+
+                if (*at_line_start && buffer[i] == '\n') {
+                    *previous_blank = 1;
+                } else {
+                    *previous_blank = 0;
+                }
+
+                if ((number_lines || number_nonblank) && *at_line_start && !(number_nonblank && buffer[i] == '\n')) {
                     // format line number (%6d\t) and save it to the line buffer
                     char line_number[32];
                     int length = snprintf(line_number, sizeof(line_number), "%6d\t", *current_line);
@@ -140,7 +163,6 @@ static int copy_data(
 
                     // update line counter
                     (*current_line)++;
-                    *at_line_start = 0;
                 }
 
                 // write line contents to stdout
@@ -151,6 +173,8 @@ static int copy_data(
                 // we're currently at the beginning of a new line
                 if (buffer[i] == '\n') {
                    *at_line_start = 1;
+                } else {
+                    *at_line_start = 0;
                 }
             }
         } else {
@@ -168,11 +192,13 @@ static int process_file(
     int number_lines,
     int *current_line,
     int *at_line_start,
-    int number_nonblank)
+    int number_nonblank,
+    int squeeze_blank,
+    int *previous_blank)
 {
     // support for standard input
     if (strcmp(filename, "-") == 0) {
-        return copy_data(STDIN_FILENO, "stdin", number_lines, current_line, at_line_start, number_nonblank);
+        return copy_data(STDIN_FILENO, "stdin", number_lines, current_line, at_line_start, number_nonblank, squeeze_blank, previous_blank);
     }
 
     // open the file
@@ -188,7 +214,7 @@ static int process_file(
     }
 
     // copy file contents to stdout
-    int status = copy_data(fd, filename, number_lines, current_line, at_line_start, number_nonblank);
+    int status = copy_data(fd, filename, number_lines, current_line, at_line_start, number_nonblank, squeeze_blank, previous_blank);
 
     // close the file
     int file_closed = close(fd);
