@@ -49,8 +49,16 @@ int main(int argc, char *argv[])
     // option -E state
     int show_ends = 0;
 
+    struct option long_options[] = {
+        {"number", no_argument, NULL, 'n'},
+        {"number-nonblank", no_argument, NULL, 'b'},
+        {"squeeze-blank", no_argument, NULL, 's'},
+        {"show-ends", no_argument, NULL, 'E'},
+        {0, 0, 0, 0}
+    };
+
     // handle options logic
-    while ((option = getopt(argc, argv, "nbsE")) != -1) {
+    while ((option = getopt_long(argc, argv, "nbsE", long_options, NULL)) != -1) {
         switch (option) {
             case 'n':
                 number_lines = 1;
