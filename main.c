@@ -28,6 +28,9 @@ static int process_file(
     int *previous_blank,
     int show_ends);
 
+static void print_help(void);
+static void print_version(void);
+
 int main(int argc, char *argv[])
 {
     int error_occurred = 0;
@@ -54,6 +57,8 @@ int main(int argc, char *argv[])
         {"number-nonblank", no_argument, NULL, 'b'},
         {"squeeze-blank", no_argument, NULL, 's'},
         {"show-ends", no_argument, NULL, 'E'},
+        {"help", no_argument, NULL, 'h'},
+        {"version", no_argument, NULL, 'V'},
         {0, 0, 0, 0}
     };
 
@@ -72,6 +77,12 @@ int main(int argc, char *argv[])
             case 'E':
                 show_ends = 1;
                 break;
+            case 'h':
+                print_help();
+                return 0;
+            case 'V':
+                print_version();
+                return 0;
             case '?':
                 error_occurred = 1;
                 return error_occurred;
@@ -253,4 +264,21 @@ static int process_file(
     }
 
     return status;
+}
+
+static void print_help(void) {
+    printf("usage: mycat [option]... [file]...\n\n");
+    printf("concantenate files and write their contents to stdout.\n");
+    printf("with no file, or when file is -, read from stdin.\n\n");
+    printf("options:\n");
+    printf("  %-26s %s\n", "-n, --number", "number all output lines");
+    printf("  %-26s %s\n", "-b, --number-nonblank", "number nonempty output lines");
+    printf("  %-26s %s\n", "-s, --squeeze-blank", "suppress repeated empty lines");
+    printf("  %-26s %s\n", "-E, --show-ends", "display $ at the end of each line");
+    printf("  %-26s %s\n", "    --help", "display this help and exit");
+    printf("  %-26s %s\n", "    --version", "display version information and exit");
+}
+
+static void print_version(void) {
+    printf("mycat 0.1.0\n");
 }
