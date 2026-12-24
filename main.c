@@ -8,25 +8,22 @@
 #define BUFFER_SIZE (16 * 1024)
 
 static int write_all(const char *buffer, size_t count);
-static int copy_data(
-    int fd,
-    const char *filename,
-    int number_lines,
-    int *current_line,
-    int *at_line_start,
-    int number_nonblank,
-    int squeeze_blank,
-    int *previous_blank,
-    int show_ends);
-static int process_file(
-    const char *filename,
-    int number_lines,
-    int *current_line,
-    int *at_line_start,
-    int number_nonblank,
-    int squeeze_blank,
-    int *previous_blank,
-    int show_ends);
+
+struct options {
+    int number_lines;
+    int number_nonblank;
+    int squeeze_blank;
+    int show_ends;
+};
+
+struct state {
+    int current_line;
+    int at_line_start;
+    int previous_blank;
+};
+
+static int copy_data(int fd, const char *filename, const struct options *options, struct state *state);
+static int process_file(const char *filename, const struct options *options, struct state *state);
 
 static void print_help(void);
 static void print_version(void);
@@ -36,21 +33,6 @@ int main(int argc, char *argv[])
     int error_occurred = 0;
 
     int option = 0;
-
-    // option -n state
-    int number_lines = 0;
-    int current_line = 1;
-    int at_line_start = 1;
-
-    // option -b state
-    int number_nonblank = 0;
-
-    // option -s state
-    int squeeze_blank = 0;
-    int previous_blank = 0;
-
-    // option -E state
-    int show_ends = 0;
 
     struct option long_options[] = {
         {"number", no_argument, NULL, 'n'},
@@ -62,20 +44,23 @@ int main(int argc, char *argv[])
         {0, 0, 0, 0}
     };
 
+    struct options options = {0, 0, 0, 0};
+    struct state state = {1, 1, 0};
+
     // handle options logic
     while ((option = getopt_long(argc, argv, "nbsE", long_options, NULL)) != -1) {
         switch (option) {
             case 'n':
-                number_lines = 1;
+                options.number_lines = 1;
                 break;
             case 'b':
-                number_nonblank = 1;
+                options.number_nonblank = 1;
                 break;
             case 's':
-                squeeze_blank = 1;
+                options.squeeze_blank = 1;
                 break;
             case 'E':
-                show_ends = 1;
+                options.show_ends = 1;
                 break;
             case 'h':
                 print_help();
@@ -91,12 +76,12 @@ int main(int argc, char *argv[])
 
     // handle standard input
     if (argc == optind) {
-        return copy_data(STDIN_FILENO, "stdin", number_lines, &current_line, &at_line_start, number_nonblank, squeeze_blank, &previous_blank, show_ends);
+        return copy_data(STDIN_FILENO, "stdin", &options, &state);
     }
 
     // process every file
     for (int i = optind; i < argc; i++) {
-        if (process_file(argv[i], number_lines, &current_line, &at_line_start, number_nonblank, squeeze_blank, &previous_blank, show_ends)) {
+        if (process_file(argv[i], &options, &state)) {
             error_occurred = 1;
         }
     }
@@ -132,16 +117,7 @@ static int write_all(const char *buffer, size_t count)
     return 0;
 }
 
-static int copy_data(
-    int fd,
-    const char *filename,
-    int number_lines,
-    int *current_line,
-    int *at_line_start,
-    int number_nonblank,
-    int squeeze_blank,
-    int *previous_blank,
-    int show_ends)
+static int copy_data(int fd, const char *filename, const struct options *options, struct state *state)
 {
     char buffer[BUFFER_SIZE];
 
@@ -162,25 +138,25 @@ static int copy_data(
         }
 
         // write file contents to stdout depending on the option
-        if (number_lines || number_nonblank || squeeze_blank || show_ends) {
+        if (options->number_lines || options->number_nonblank || options->squeeze_blank || options->show_ends) {
             for (ssize_t i = 0; i < bytes_read; i++) {
                 // skip byte if previous line was blank
-                if (squeeze_blank && *at_line_start && buffer[i] == '\n' && *previous_blank) {
+                if (options->squeeze_blank && state->at_line_start && buffer[i] == '\n' && state->previous_blank) {
                     continue;
                 }
 
                 // update previous_blank state
-                if (*at_line_start && buffer[i] == '\n') {
-                    *previous_blank = 1;
+                if (state->at_line_start && buffer[i] == '\n') {
+                    state->previous_blank = 1;
                 } else {
-                    *previous_blank = 0;
+                    state->previous_blank = 0;
                 }
 
                 // only if -n or -b is active
-                if ((number_lines || number_nonblank) && *at_line_start && !(number_nonblank && buffer[i] == '\n')) {
+                if ((options->number_lines || options->number_nonblank) && state->at_line_start && !(options->number_nonblank && buffer[i] == '\n')) {
                     // format line number (%6d\t) and save it to the line buffer
                     char line_number[32];
-                    int length = snprintf(line_number, sizeof(line_number), "%6d\t", *current_line);
+                    int length = snprintf(line_number, sizeof(line_number), "%6d\t", state->current_line);
 
                     if (length < 0 || (size_t)length >= sizeof(line_number)) {
                         fprintf(stderr, "failed to format line number\n");
@@ -193,11 +169,11 @@ static int copy_data(
                     }
 
                     // update line counter
-                    (*current_line)++;
+                    state->current_line++;
                 }
 
                 // write $ at the end of line
-                if (show_ends && buffer[i] == '\n') {
+                if (options->show_ends && buffer[i] == '\n') {
                     if (write_all("$", 1)) {
                         return 1;
                     }
@@ -210,9 +186,9 @@ static int copy_data(
 
                 // update at_line_start_state
                 if (buffer[i] == '\n') {
-                   *at_line_start = 1;
+                    state->at_line_start = 1;
                 } else {
-                    *at_line_start = 0;
+                    state->at_line_start = 0;
                 }
             }
         } else {
@@ -225,19 +201,11 @@ static int copy_data(
     return 0;
 }
 
-static int process_file(
-    const char *filename,
-    int number_lines,
-    int *current_line,
-    int *at_line_start,
-    int number_nonblank,
-    int squeeze_blank,
-    int *previous_blank,
-    int show_ends)
+static int process_file(const char *filename, const struct options *options, struct state *state)
 {
     // support for standard input
     if (strcmp(filename, "-") == 0) {
-        return copy_data(STDIN_FILENO, "stdin", number_lines, current_line, at_line_start, number_nonblank, squeeze_blank, previous_blank, show_ends);
+        return copy_data(STDIN_FILENO, "stdin", options, state);
     }
 
     // open the file
@@ -253,7 +221,7 @@ static int process_file(
     }
 
     // copy file contents to stdout
-    int status = copy_data(fd, filename, number_lines, current_line, at_line_start, number_nonblank, squeeze_blank, previous_blank, show_ends);
+    int status = copy_data(fd, filename, options, state);
 
     // close the file
     int file_closed = close(fd);
