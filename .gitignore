@@ -1,4 +1,6 @@
-mycat
+/mycat
 *.o
+*.i
+*.s
 *.out
-build/
+/build/
