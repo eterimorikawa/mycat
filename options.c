@@ -23,8 +23,6 @@ static void print_version(void)
 
 enum parse_result parse_options(int argc, char *argv[], struct options *options)
 {
-    int option = 0;
-
     struct option long_options[] = {
         {"number", no_argument, NULL, 'n'},
         {"number-nonblank", no_argument, NULL, 'b'},
@@ -34,6 +32,8 @@ enum parse_result parse_options(int argc, char *argv[], struct options *options)
         {"version", no_argument, NULL, 'V'},
         {0, 0, 0, 0}
     };
+    
+    int option = 0;
 
     // handle options logic
     while ((option = getopt_long(argc, argv, "nbsE", long_options, NULL)) != -1) {

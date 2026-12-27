@@ -90,7 +90,7 @@ int copy_data(int fd, const char *filename, const struct options *options, struc
                     state->current_line++;
                 }
 
-                // write $ at the end of line
+                // write $ at the end of line if -E is active
                 if (options->show_ends && buffer[i] == '\n') {
                     if (write_all("$", 1)) {
                         return 1;
@@ -102,7 +102,7 @@ int copy_data(int fd, const char *filename, const struct options *options, struc
                     return 1;
                 }
 
-                // update at_line_start_state
+                // update at_line_start state
                 if (buffer[i] == '\n') {
                     state->at_line_start = 1;
                 } else {

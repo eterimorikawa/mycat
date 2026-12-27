@@ -13,7 +13,10 @@ cat.o: cat.h options.h
 
 options.o: options.h
 
-.PHONY: clean
+.PHONY: clean test
 
 clean:
 	rm -f mycat main.o cat.o options.o
+
+test: mycat
+	./tests/test.sh

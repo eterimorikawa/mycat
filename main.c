@@ -7,6 +7,7 @@ int main(int argc, char *argv[])
 {
     int error_occurred = 0;
 
+    // handle options logic
     struct options options = {0, 0, 0, 0};
     struct state state = {1, 1, 0};
 
