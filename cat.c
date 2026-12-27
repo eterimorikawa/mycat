@@ -35,9 +35,30 @@ static int write_all(const char *buffer, size_t count)
     return 0;
 }
 
+static int append_output_byte(char *output_buffer, size_t *output_used, char byte)
+{
+    // append byte to the output buffer
+    output_buffer[(*output_used)++] = byte;
+
+    // flush the output buffer when full
+    if (*output_used == BUFFER_SIZE) {
+        if (write_all(output_buffer, *output_used)) {
+            return 1;
+        }
+        *output_used = 0;
+    }
+
+    return 0;
+}
+
 int copy_data(int fd, const char *filename, const struct options *options, struct state *state)
 {
+    int status = 0;
+
     char buffer[BUFFER_SIZE];
+
+    char output_buffer[BUFFER_SIZE];
+    size_t output_used = 0;
 
     while (1) {
         // read the file
@@ -48,7 +69,8 @@ int copy_data(int fd, const char *filename, const struct options *options, struc
                 continue;
             }
             perror(filename);
-            return 1;
+            status = 1;
+            break;
         }
 
         if (bytes_read == 0) {
@@ -81,9 +103,11 @@ int copy_data(int fd, const char *filename, const struct options *options, struc
                         return 1;
                     }
 
-                    // write line number to stdout
-                    if (write_all(line_number, length)) {
-                        return 1;
+                    // append line number to the output buffer
+                    for (int j = 0; j < length; j++) {
+                        if (append_output_byte(output_buffer, &output_used, line_number[j])) {
+                            return 1;
+                        }
                     }
 
                     // update line counter
@@ -92,13 +116,12 @@ int copy_data(int fd, const char *filename, const struct options *options, struc
 
                 // write $ at the end of line if -E is active
                 if (options->show_ends && buffer[i] == '\n') {
-                    if (write_all("$", 1)) {
+                    if (append_output_byte(output_buffer, &output_used, '$')) {
                         return 1;
                     }
                 }
 
-                // write line contents to stdout
-                if (write_all(buffer + i, 1)) {
+                if (append_output_byte(output_buffer, &output_used, buffer[i])) {
                     return 1;
                 }
 
@@ -114,9 +137,16 @@ int copy_data(int fd, const char *filename, const struct options *options, struc
                 return 1;
             }
         }
+
+        if (output_used > 0) {
+            if (write_all(output_buffer, output_used)) {
+                return 1;
+            }
+            output_used = 0;
+        }
     }
 
-    return 0;
+    return status;
 }
 
 int process_file(const char *filename, const struct options *options, struct state *state)
