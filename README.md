@@ -168,6 +168,9 @@ mycat/
 ├── options.h       # option definitions and parsing interface
 ├── tests/
 │   └── test.sh     # automated regression tests
+├── .github/
+│   └── workflows/
+│       └── ci.yml        # CI workflow
 ├── Makefile        # build and test automation
 ├── .gitignore      # ignored build artifacts
 └── README.md       # project documentation
@@ -218,6 +221,10 @@ Alternatively, after building the project:
 The test suite creates isolated temporary files using `mktemp` and automatically removes them on exit using Bash's `trap` mechanism.
 
 A summary of passed and failed tests is displayed at the end of execution. The script returns a nonzero exit status if any test fails.
+
+All tests are also executed automatically through GitHub Actions on pushes to `main` and pull requests targeting `main`.
+
+The CI workflow builds the project and runs the test suite on Ubuntu 24.04.
 
 ## Performance
 
