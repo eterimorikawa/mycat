@@ -171,7 +171,7 @@ mycat/
 │   └── test.sh     # automated regression tests
 ├── .github/
 │   └── workflows/
-│       └── ci.yml        # CI workflow
+│       └── ci.yml  # CI workflow
 ├── Makefile        # build and test automation
 ├── .gitignore      # ignored build artifacts
 └── README.md       # project documentation
