@@ -1,4 +1,5 @@
 # mycat
+[![CI](https://github.com/eterimorikawa/mycat/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/eterimorikawa/mycat/actions/workflows/ci.yml)
 
 ## Overview
 
